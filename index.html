@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FG | AI VISION v3.0</title>
+    <!-- MediaPipe Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #05070a;
+            --accent-cyan: #00f2ff;
+            --accent-purple: #7000ff;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #e2e8f0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #05070a 100%);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Заголовок по запросу: FG | AI | VISION */
+        .brand-header {
+            padding: 20px;
+            text-align: center;
+            width: 100%;
+            background: rgba(0,0,0,0.5);
+            border-bottom: 1px solid var(--glass-border);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand-header h1 {
+            font-family: 'Orbitron', sans-serif;
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: 5px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 242, 255, 0.5);
+        }
+
+        .app-wrapper {
+            width: 95%;
+            max-width: 900px;
+            margin: 20px auto;
+            display: grid;
+            gap: 20px;
+        }
+
+        /* Контейнер видео */
+        .vision-container {
+            position: relative;
+            background: #000;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid var(--glass-border);
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.1);
+            aspect-ratio: 4 / 3;
+        }
+
+        #output_canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Зеркальное отображение */
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 242, 255, 0.1);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            padding: 6px 15px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 1px;
+            backdrop-filter: blur(5px);
+        }
+
+        .hand-indicators {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            pointer-events: none;
+        }
+
+        .hand-card {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--glass-border);
+            padding: 10px 20px;
+            border-radius: 12px;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .hand-card.active {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
+        }
+
+        .hand-label { font-size: 0.7rem; opacity: 0.6; margin-bottom: 4px; }
+        .hand-gesture { font-size: 1.2rem; font-weight: bold; color: var(--accent-cyan); }
+
+        /* Панель управления */
+        .control-panel {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 25px;
+        }
+
+        .lang-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+        }
+
+        .lang-btn.active {
+            background: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+            color: var(--bg-dark);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.4);
+        }
+
+        .result-box {
+            background: rgba(0,0,0,0.3);
+            border: 1px dashed var(--glass-border);
+            border-radius: 12px;
+            padding: 20px;
+            min-height: 80px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        #sentence-text {
+            font-size: 1.8rem;
+            margin: 0;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .main-btn {
+            padding: 15px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-clear { background: rgba(255, 255, 255, 0.05); color: #fff; border: 1px solid var(--glass-border); }
+        .btn-speak { background: linear-gradient(45deg, var(--accent-purple), #a855f7); color: #fff; }
+
+        .main-btn:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .main-btn:active { transform: translateY(0); }
+
+        video#input_video { display: none; }
+    </style>
+</head>
+<body>
+
+    <header class="brand-header">
+        <h1>FG | AI | VISION</h1>
+    </header>
+
+    <div class="app-wrapper">
+        <!-- Секция Видео -->
+        <div class="vision-container">
+            <video id="input_video"></video>
+            <canvas id="output_canvas"></canvas>
+            <div id="status-badge" class="status-badge">ЖҮКТЕУ...</div>
+            
+            <div class="hand-indicators">
+                <div id="left-card" class="hand-card">
+                    <div class="hand-label" id="lbl-left">SOL QOL / ЛЕВАЯ</div>
+                    <div id="left-gesture" class="hand-gesture">...</div>
+                </div>
+                <div id="right-card" class="hand-card">
+                    <div class="hand-label" id="lbl-right">OÑ QOL / ПРАВАЯ</div>
+                    <div id="right-gesture" class="hand-gesture">...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Секция Управления -->
+        <div class="control-panel">
+            <div class="lang-bar">
+                <button onclick="setLang('kk')" id="lang-kk" class="lang-btn active">ҚАЗ</button>
+                <button onclick="setLang('ru')" id="lang-ru" class="lang-btn">РУС</button>
+                <button onclick="setLang('en')" id="lang-en" class="lang-btn">ENG</button>
+            </div>
+
+            <div class="result-box">
+                <p id="sentence-text">...</p>
+            </div>
+
+            <div class="actions">
+                <button class="main-btn btn-clear" onclick="clearText()">
+                    <span>✕</span> <span id="txt-clear">ТАЗАЛАУ</span>
+                </button>
+                <button class="main-btn btn-speak" onclick="speakText()">
+                    <span>🔊</span> <span id="txt-speak">ОҚЫП БЕРУ</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const sentenceDisplay = document.getElementById('sentence-text');
+        const statusBadge = document.getElementById('status-badge');
+
+        let currentLang = 'kk';
+        let fullSentence = [];
+        let handStates = {
+            'Left': { lastGesture: "", timer: 0 },
+            'Right': { lastGesture: "", timer: 0 }
+        };
+
+        const CONFIDENCE_THRESHOLD = 15; // Порог уверенности (кадры)
+
+        const translations = {
+            kk: {
+                status: 'Жұмыс істеп тұр',
+                clear: 'ТАЗАЛАУ',
+                speak: 'ОҚЫП БЕРУ',
+                placeholder: 'Қолмен ишарат көрсетіңіз...',
+                left: 'SOL QOL',
+                right: 'OÑ QOL',
+                dict: {
+                    'stop': 'ТОҚТА', 'hello': 'СӘЛЕМ', 'peace': 'БЕЙБІТШІЛІК', 'like': 'КҮШТІ', 'dislike': 'НАШАР',
+                    'one': 'БІР', 'two': 'ЕКІ', 'three': 'ҮШ', 'four': 'ТӨРТ', 'five': 'БЕС',
+                    'ok': 'ЖАРАЙДЫ', 'love': 'СҮЙЕМІН', 'rock': 'РОК', 'call': 'ХАБАРЛАС', 'gun': 'АТУ',
+                    'fire': 'ОТ', 'water': 'СУ', 'pinch': 'АЗ', 'point': 'ҚАРАҢЫЗ', 'heart': 'ЖҮРЕК'
+                }
+            },
+            ru: {
+                status: 'АКТИВЕН',
+                clear: 'ОЧИСТИТЬ',
+                speak: 'ОЗВУЧИТЬ',
+                placeholder: 'Начните показывать жесты...',
+                left: 'ЛЕВАЯ РУКА',
+                right: 'ПРАВАЯ РУКА',
+                dict: {
+                    'stop': 'СТОП', 'hello': 'ПРИВЕТ', 'peace': 'МИР', 'like': 'КЛАСС', 'dislike': 'ПЛОХО',
+                    'one': 'ОДИН', 'two': 'ДВА', 'three': 'ТРИ', 'four': 'ЧЕТЫРЕ', 'five': 'ПЯТЬ',
+                    'ok': 'ОКЕЙ', 'love': 'ЛЮБЛЮ', 'rock': 'РОК', 'call': 'ПОЗВОНИ', 'gun': 'ПИСТОЛЕТ',
+                    'fire': 'ОГОНЬ', 'water': 'ВОДА', 'pinch': 'МАЛО', 'point': 'СМОТРИ', 'heart': 'СЕРДЦЕ'
+                }
+            },
+            en: {
+                status: 'LIVE',
+                clear: 'CLEAR',
+                speak: 'SPEAK',
+                placeholder: 'Show gestures...',
+                left: 'LEFT HAND',
+                right: 'RIGHT HAND',
+                dict: {
+                    'stop': 'STOP', 'hello': 'HELLO', 'peace': 'PEACE', 'like': 'LIKE', 'dislike': 'DISLIKE',
+                    'one': 'ONE', 'two': 'TWO', 'three': 'THREE', 'four': 'FOUR', 'five': 'FIVE',
+                    'ok': 'OK', 'love': 'LOVE', 'rock': 'ROCK', 'call': 'CALL', 'gun': 'GUN',
+                    'fire': 'FIRE', 'water': 'WATER', 'pinch': 'SMALL', 'point': 'LOOK', 'heart': 'HEART'
+                }
+            }
+        };
+
+        function setLang(lang) {
+            currentLang = lang;
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`lang-${lang}`).classList.add('active');
+            
+            // Обновляем интерфейс
+            document.getElementById('txt-clear').innerText = translations[lang].clear;
+            document.getElementById('txt-speak').innerText = translations[lang].speak;
+            document.getElementById('lbl-left').innerText = translations[lang].left;
+            document.getElementById('lbl-right').innerText = translations[lang].right;
+            statusBadge.innerText = translations[lang].status;
+            renderSentence();
+        }
+
+        function clearText() {
+            fullSentence = [];
+            renderSentence();
+        }
+
+        function renderSentence() {
+            sentenceDisplay.innerText = fullSentence.length > 0 ? 
+                fullSentence.join(" ") : translations[currentLang].placeholder;
+        }
+
+        function speakText() {
+            if (fullSentence.length === 0) return;
+            const msg = new SpeechSynthesisUtterance(fullSentence.join(" "));
+            msg.lang = currentLang === 'kk' ? 'kk-KZ' : (currentLang === 'ru' ? 'ru-RU' : 'en-US');
+            window.speechSynthesis.speak(msg);
+        }
+
+        const getDist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+        function analyzeHand(lm, handedness) {
+            const side = handedness.label; // "Left" или "Right" (по мнению медиапайп)
+            
+            const checkUp = (tip, mid) => getDist(lm[0], lm[tip]) > getDist(lm[0], lm[mid]);
+
+            const iUp = checkUp(8, 6);
+            const mUp = checkUp(12, 10);
+            const rUp = checkUp(16, 14);
+            const pUp = checkUp(20, 18);
+            
+            // Большой палец (учитываем инверсию для разных рук)
+            const tUp = side === 'Right' ? lm[4].x < lm[3].x : lm[4].x > lm[3].x;
+
+            const okGap = getDist(lm[4], lm[8]);
+            
+            // Логика распознавания
+            if (okGap < 0.04 && mUp && rUp && pUp) return 'ok';
+            if (tUp && iUp && pUp && !mUp && !rUp) return 'love';
+            if (iUp && pUp && !tUp && !mUp && !rUp) return 'rock';
+            if (tUp && pUp && !iUp && !mUp && !rUp) return 'call';
+            if (tUp && iUp && !mUp && !rUp && !pUp) return 'gun';
+            
+            // Числа
+            if (iUp && !mUp && !rUp && !pUp && !tUp) return 'one';
+            if (iUp && mUp && !rUp && !pUp && !tUp) return 'two';
+            if (iUp && mUp && rUp && !pUp && !tUp) return 'three';
+            if (iUp && mUp && rUp && pUp && !tUp) return 'four';
+            
+            // Лайк/Дизлайк
+            if (tUp && !iUp && !mUp && !rUp && !pUp) {
+                return lm[4].y < lm[17].y ? 'like' : 'dislike';
+            }
+
+            if (!iUp && !mUp && !rUp && !pUp && !tUp) return 'stop';
+            if (iUp && mUp && rUp && pUp && tUp) return 'hello';
+            if (iUp && mUp && !rUp && !pUp && tUp) return 'peace';
+            
+            return null;
+        }
+
+        function onResults(results) {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            // Сброс индикаторов
+            document.getElementById('left-gesture').innerText = '...';
+            document.getElementById('right-gesture').innerText = '...';
+            document.getElementById('left-card').classList.remove('active');
+            document.getElementById('right-card').classList.remove('active');
+
+            if (results.multiHandLandmarks && results.multiHandedness) {
+                statusBadge.innerText = translations[currentLang].status;
+                
+                for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+                    const landmarks = results.multiHandLandmarks[i];
+                    const handInfo = results.multiHandedness[i];
+                    const side = handInfo.label; // "Left" или "Right"
+                    
+                    // Рисование (Футуристичный стиль)
+                    drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00f2ff', lineWidth: 3});
+                    drawLandmarks(canvasCtx, landmarks, {color: '#ffffff', radius: 2});
+
+                    const gestureKey = analyzeHand(landmarks, handInfo);
+                    const translatedWord = gestureKey ? translations[currentLang].dict[gestureKey] : "";
+                    
+                    // Обновление UI карточек
+                    const uiSide = side === 'Right' ? 'left' : 'right'; // Инверсия для зеркала
+                    const card = document.getElementById(`${uiSide}-card`);
+                    const gestureDisp = document.getElementById(`${uiSide}-gesture`);
+                    
+                    if (translatedWord) {
+                        card.classList.add('active');
+                        gestureDisp.innerText = translatedWord;
+
+                        // Логика добавления в предложение
+                        let state = handStates[side];
+                        if (translatedWord === state.lastGesture) {
+                            state.timer++;
+                            if (state.timer === CONFIDENCE_THRESHOLD) {
+                                if (fullSentence[fullSentence.length - 1] !== translatedWord) {
+                                    fullSentence.push(translatedWord);
+                                    if (fullSentence.length > 8) fullSentence.shift(); // Ограничение длины
+                                    renderSentence();
+                                }
+                                state.timer = 0;
+                            }
+                        } else {
+                            state.lastGesture = translatedWord;
+                            state.timer = 0;
+                        }
+                    }
+                }
+            }
+            canvasCtx.restore();
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
+        });
+
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                canvasElement.width = videoElement.videoWidth;
+                canvasElement.height = videoElement.videoHeight;
+                await hands.send({image: videoElement});
+            },
+            width: 1280,
+            height: 720
+        });
+
+        window.onload = () => {
+            camera.start();
+            setLang('kk'); // По умолчанию казахский
+        };
+    </script>
+</body>
+</html>
